@@ -1,0 +1,41 @@
+[project]
+name = "violin-trainer"
+version = "0.1.0"
+description = "Near-silent violin left-hand trainer, and the test rigs leading up to it"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "build123d>=0.12.0",
+]
+
+[project.scripts]
+rig-build = "violin_trainer.rig.build:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "violin_trainer"
+module-root = "src"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.3.1",
+    "ocp-vscode>=4.1.0",
+    "ruff>=0.17.3",
+    "vtk>=9.7.2",
+]
+
+[[tool.mypy.overrides]]
+module = ["ocp_vscode"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+ignore = [
+    "I001",    # Keep imports compact, as in ShoulderRest.
+    "SIM117",  # Nested builder and Locations contexts read better than one long with.
+]
