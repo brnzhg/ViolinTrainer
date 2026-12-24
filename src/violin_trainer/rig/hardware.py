@@ -1,16 +1,18 @@
 """Simplified purchased parts, for checking fits and clearances in the rig frame."""
 
 from build123d import (
-    Align, Box, BuildLine, BuildPart, BuildSketch, Circle, Color, Cylinder, Locations, Mode, Part,
-    Plane, Polyline, Sphere, Transition, sweep,
+    Align, Box, BuildLine, BuildPart, BuildSketch, Circle, Color, Cone, Cylinder, Location,
+    Locations, Mode, Part, Plane, Polyline, Pos, Sphere, Transition, add, sweep,
 )
 
 from violin_trainer.rig.params import RigParameters
+from violin_trainer.rig.parts import strip_path
 
 ON_FLOOR = (Align.CENTER, Align.CENTER, Align.MIN)
 FROM_START = (Align.MIN, Align.CENTER, Align.MIN)
 METAL = Color(0.72, 0.74, 0.77)
 BRASS = Color(0.85, 0.68, 0.30)
+COPPER = Color(0.80, 0.45, 0.28)
 
 
 def extrusion(p: RigParameters) -> Part:
@@ -95,23 +97,59 @@ def press_pins(p: RigParameters, position: float) -> list[Part]:
     return pins
 
 
-def screw_heads(p: RigParameters) -> list[Part]:
-    """M5 button heads on the bases and M3 heads on the bed's strip terminals."""
+def strip(p: RigParameters) -> Part:
+    """Sensing strip in its groove, stopping short of the extrusion, which conducts."""
+    with BuildPart() as part:
+        add(strip_path(p, p.strip_width - 0.4))
+        with Locations((p.extrusion_start, 0, 0)):
+            Box(p.extrusion_length, p.extrusion_width, 1.2, align=FROM_START, mode=Mode.SUBTRACT)
+        with Locations((p.bed_start, 0, p.terminal_height), (p.bed_end, 0, p.terminal_height)):
+            Cylinder(1.6, 2, rotation=(0, 90, 0), mode=Mode.SUBTRACT)
+    return _labeled(part, "strip", Color(0.45, 0.27, 0.16))
+
+
+def strip_terminals(p: RigParameters) -> list[Part]:
+    """At each end of the bed, from inside out: insert, ring terminal and M3x6 screw."""
+    result = []
+    for x, turn in ((p.bed_start, -90), (p.bed_end, 90)):
+        frame = Location((x, 0, p.terminal_height), (0, turn, 0))
+        for label, color, solids in (
+            ("insert", BRASS, _tube(p.m3_insert_hole / 2, 1.5, -5.7, -0.3)),
+            ("ring terminal", COPPER, _tube(3, 1.6, 0, 0.8)),
+            ("M3 screw", METAL, _tube(2.75, 0, 0.8, 2.8) + _tube(1.5, 0, -5.2, 0.8)),
+        ):
+            part = Part() + solids.moved(frame)
+            part.label, part.color = label, color
+            result.append(part)
+    return result
+
+
+def mounting_screws(p: RigParameters) -> list[Part]:
+    """M5x8 button heads through the bases, M5x16 countersunk through the bed, and T-nuts."""
     flange = p.magnet_x - (p.magnet[0] + 2) / 2 - p.magnet_flange / 2
-    heads = []
-    for x in (*p.head_screws, *p.tail_screws, flange):
-        for side in (-1, 1):
-            with BuildPart() as part:
-                with Locations((x, side * p.slot_offset, p.base_thickness)):
-                    Cylinder(p.m5_button_head / 2, 2.75, align=ON_FLOOR)
-            heads.append(_labeled(part, "M5 head", METAL))
-    # Ring terminal plus pan head.
-    for x, direction in ((p.bed_start, -1), (p.bed_end, 1)):
-        with BuildPart() as part:
-            with Locations((x + direction * 1.5, 0, p.terminal_height)):
-                Cylinder(3, 3, rotation=(0, 90, 0))
-        heads.append(_labeled(part, "strip terminal", METAL))
-    return heads
+    button = _tube(p.m5_button_head / 2, 0, 0, 2.75) + _tube(2.5, 0, -8, 0)
+    countersunk = Pos(0, 0, -1.25) * Cone(2.5, 5, 2.5) + _tube(2.5, 0, -16, -2.5)
+    nut = Pos(0, 0, -3.75) * Box(10, 6, 3.5) - _tube(2.5, 0, -6, 0)
+    result = []
+    for positions, screw, z in (
+        ((*p.head_screws, *p.tail_screws, flange), button, p.base_thickness),
+        (p.bed_screws, countersunk, p.bed_thickness),
+    ):
+        for x in positions:
+            for side in (-1, 1):
+                for label, shape, height in (("M5 screw", screw, z), ("T-nut", nut, 0.0)):
+                    part = Part() + shape.moved(Pos(x, side * p.slot_offset, height))
+                    part.label, part.color = label, METAL
+                    result.append(part)
+    return result
+
+
+def _tube(outer: float, inner: float, start: float, end: float) -> Part:
+    """Cylinder along z between two heights, hollow if ``inner`` is given."""
+    middle = Pos(0, 0, (start + end) / 2)
+    solid = middle * Cylinder(outer, end - start)
+    result: Part = solid - middle * Cylinder(inner, end - start) if inner else solid
+    return result
 
 
 def _labeled(builder: BuildPart, label: str, color: Color) -> Part:

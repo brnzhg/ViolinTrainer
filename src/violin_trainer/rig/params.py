@@ -38,6 +38,7 @@ class RigParameters:
     bed_start: float = 2.0
     bed_end: float = 270.0
     bed_thickness: float = 12.0
+    bed_end_radius: float = 1.5        # the strip bends over this
     strip_width: float = 6.4           # for strips cut to 6
     strip_recess: float = 0.2          # one layer; the strip and its tape fill it
     bed_screws: tuple[float, ...] = (25.0, 95.0, 175.0, 245.0)

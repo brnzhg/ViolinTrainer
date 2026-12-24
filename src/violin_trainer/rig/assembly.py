@@ -26,7 +26,7 @@ def printed_parts(p: RigParameters, press_at: float = PRESS_AT) -> list[Part]:
 def purchased_parts(p: RigParameters, press_at: float = PRESS_AT) -> list[Part]:
     return [
         hardware.extrusion(p), hardware.string(p), *hardware.contact_rods(p), hardware.tuner(p),
-        hardware.piezo(p), *hardware.magnets(p), *hardware.screw_heads(p),
+        hardware.piezo(p), *hardware.magnets(p), hardware.strip(p), *hardware.strip_terminals(p), *hardware.mounting_screws(p),
         *hardware.press_pins(p, press_at),
     ]
 

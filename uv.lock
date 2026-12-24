@@ -1679,6 +1679,7 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "ocp-vscode" },
+    { name = "pillow" },
     { name = "ruff" },
     { name = "types-pyserial" },
     { name = "vtk" },
@@ -1695,6 +1696,7 @@ requires-dist = [
 dev = [
     { name = "mypy", specifier = ">=2.3.1" },
     { name = "ocp-vscode", specifier = ">=4.1.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "ruff", specifier = ">=0.17.3" },
     { name = "types-pyserial", specifier = ">=3.5.0.20261223" },
     { name = "vtk", specifier = ">=9.7.2" },

@@ -1,7 +1,8 @@
 """Printed parts of the single-string rig, modeled in the rig frame."""
 
 from build123d import (
-    Align, Axis, Box, BuildPart, CounterSinkHole, Cylinder, Locations, Mode, Part, chamfer, fillet,
+    Align, Axis, Box, BuildPart, CounterSinkHole, Cylinder, Locations, Mode, Part, add, chamfer,
+    fillet,
 )
 
 from violin_trainer.rig.params import RigParameters
@@ -14,8 +15,8 @@ SLACK = 1.0  # Extra reach so cuts pass cleanly through a face.
 def fingerboard_bed(p: RigParameters) -> Part:
     """Flat stand-in for a fingerboard, carrying one sensing strip under the string.
 
-    The strip wraps over the rounded ends and is clamped by an M3 screw on each
-    end face, so no terminal rises into the string's path. Peg holes along both
+    The strip's groove runs over the rounded ends and down to an M3 clamp screw on
+    each end face, so no terminal rises into the string's path. Peg holes along both
     edges locate the press tool. There is no crown or scoop: neither matters for
     one string moving by microns.
     """
@@ -24,10 +25,9 @@ def fingerboard_bed(p: RigParameters) -> Part:
         with Locations((p.bed_start, 0, 0)):
             Box(length, p.extrusion_width, p.bed_thickness, align=FROM_START)
         top = bed.edges().group_by(Axis.Z)[-1]
-        fillet(top.filter_by(Axis.Y), 1.5)
+        fillet(top.filter_by(Axis.Y), p.bed_end_radius)
         chamfer(bed.edges().filter_by(Axis.X).group_by(Axis.Z)[-1], 0.6)
-        with Locations((p.bed_start - SLACK, 0, p.bed_thickness - p.strip_recess)):
-            Box(length + 2 * SLACK, p.strip_width, SLACK, align=FROM_START, mode=Mode.SUBTRACT)
+        add(strip_path(p, p.strip_width), mode=Mode.SUBTRACT)
         with Locations(*((x, side * p.slot_offset, p.bed_thickness)
                          for x in p.bed_screws for side in (-1, 1))):
             CounterSinkHole(p.m5_clearance / 2, p.m5_countersink / 2, p.bed_thickness, 90)
@@ -39,6 +39,22 @@ def fingerboard_bed(p: RigParameters) -> Part:
             Cylinder(p.m3_insert_hole / 2, 2 * p.m3_insert_depth, rotation=(0, 90, 0),
                      mode=Mode.SUBTRACT)
     return _finished(bed, "bed")
+
+
+def strip_path(p: RigParameters, width: float) -> Part:
+    """Where the strip lies: one recess deep along the top, over the ends and down them."""
+    length = p.bed_end - p.bed_start
+    with BuildPart() as path:
+        with Locations((p.bed_start, 0, 0)):
+            Box(length, width, p.bed_thickness, align=FROM_START)
+        fillet(path.edges().group_by(Axis.Z)[-1].filter_by(Axis.Y), p.bed_end_radius)
+        with BuildPart(mode=Mode.SUBTRACT) as inside:
+            with Locations((p.bed_start + p.strip_recess, 0, 0)):
+                Box(length - 2 * p.strip_recess, 2 * width, p.bed_thickness - p.strip_recess,
+                    align=FROM_START)
+            fillet(inside.edges().group_by(Axis.Z)[-1].filter_by(Axis.Y),
+                   p.bed_end_radius - p.strip_recess)
+    return _finished(path, "strip path")
 
 
 def head_block(p: RigParameters) -> Part:
