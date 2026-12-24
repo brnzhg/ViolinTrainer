@@ -21,3 +21,6 @@ Thumbs.db
 
 # Sliced prints
 slices/
+
+# Firmware builds
+.pio/

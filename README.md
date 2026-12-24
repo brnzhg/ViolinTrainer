@@ -27,7 +27,7 @@ p1s slice exports/rig/bed.stl --profile slicer/petg.toml --rotate 0,0,45   # onl
 | `saddle` | bridge, floating on the piezo |
 | `press-tool` | presses the string at a repeatable place; its bridge-side edge is on the guide holes' center line |
 
-Dimensions are in `src/violin_trainer/rig/params.py`.
+Dimensions are in `src/violin_trainer/rig/params.py`. STL, STEP, image and recording files that are worth keeping go to Git LFS; `exports/` and `slices/` are ignored.
 
 ## Shopping list
 
@@ -49,7 +49,9 @@ Dimensions are in `src/violin_trainer/rig/params.py`.
 **Electronics**
 - Teensy 4.1
 - 27 mm piezo discs (a few, they break)
-- Resistor assortment, 100 nF capacitors, 1N4148 diodes, breadboard, hookup wire
+- MCP6004 quad op-amp in a DIP package
+- Resistor assortment including 1 MΩ, 100 nF capacitors, 1N4148 diodes, breadboard, hookup wire
+- Micro USB data cable
 
 **Second round, only if the drive test is needed**
 - Neodymium magnets, 20 x 10 x 5 mm, magnetized through the 5 mm thickness (2)
@@ -63,18 +65,62 @@ Dimensions are in `src/violin_trainer/rig/params.py`.
 4. Set the piezo in its pocket brass side up, with its solder joints over the channel. Put the saddle on top.
 5. Bolt everything to the extrusion, bed against the head block, with 328 mm from nut rod to bridge rod. Fit the string and tune it slowly, watching that the saddle stays upright. Wear eye protection.
 
-## Read the strip
+## Wire it
 
-Ground the string. Power one end of the strip through a known resistor and measure the voltage at both ends. The unpowered end carries no current, so it reads the voltage at the contact, and the difference between the ends gives the resistance from the powered end to the finger.
+Everything runs from the Teensy's 3.3 V, and shares its ground. Never put more than 3.3 V on a Teensy pin.
 
-- Power the bridge end: position of the contact edge nearest the bridge, which sets the pitch.
-- Power the nut end: the contact edge nearest the nut, such as a held first finger.
+| From | To |
+|---|---|
+| Nut rod or bridge rod (the string) | ground |
+| Strip, bridge end | pin 2 through the series resistor, and an op-amp follower into A0 |
+| Strip, nut end | pin 3 through an equal resistor, and a follower into A1 |
+| Piezo | middle of two 1 MΩ resistors between 3.3 V and ground, and a follower into A2 |
+| Piezo node | a 1N4148 to 3.3 V and another from ground, so a knock cannot exceed the supply |
+| MCP6004 supply | 3.3 V and ground, with 100 nF across it |
 
-Do not use the string as an ordinary potentiometer wiper. The string shorts the strip across the width of the fingertip, and that skews the reading by an amount that changes with the finger.
+The piezo's other lead goes to ground. Tie the fourth op-amp's + input to ground and its output to its - input. Pick a series resistor near the strip's end-to-end resistance, measured with a multimeter.
+
+A strip end that is not powered carries no current, so it reads the voltage where the string touches. Powering each end in turn gives the contact edge nearest the bridge, which sets the pitch, and the edge nearest the nut, such as a held first finger. Do not use the string as an ordinary potentiometer wiper: a wider fingertip shorts more of the strip and moves the reading.
+
+In simulation, for fingertips 3 to 12 mm wide near the fifth, the bridge-side edge moves by:
+
+| Method | Error from finger width |
+|---|---|
+| Ordinary wiper | up to 7 mm |
+| Unpowered end alone | up to 6 mm |
+| Solving for contact width and resistance, as `sensing/strip.py` does | 0.1 mm with even pressure, about 1 mm when the middle presses harder |
+
+There, 1 mm is about 8 cents. How much of that shows up with a real finger is what the rig is for.
+
+## Load the firmware
+
+```sh
+uvx --from platformio pio run -d firmware/rig -t upload
+```
+
+Linux needs PJRC's [udev rules](https://www.pjrc.com/teensy/00-teensy.rules) in `/etc/udev/rules.d/` first. The firmware only streams raw readings; the laptop does the rest.
 
 ## Test
 
 1. Measure the first-to-last guide hole distance with a ruler or calipers. Printed parts shrink, and 0.5 mm is 3 to 13 cents, more toward the bridge.
-2. **Strip alone:** press at every guide hole with a fixed weight on the tool, several times. Look at repeatability first, since a smooth error can be calibrated away.
-3. **Strip against pitch:** hold a note with a finger, pluck, and record both. Expected frequency is `open * 328 / (328 - x)`. Repeat with light, firm, rolled and sideways presses at several places.
-4. **Drive:** measure the string's resistance, choose the series resistor, start at low current, and sweep around the expected pitch. Check how strongly a stopped string responds. Use an A, D or G: magnets pull on a steel E and shift its pitch.
+2. **Check the wiring:** `uv run rig-sense watch` shows both contact edges live.
+3. **Open string:** pluck it a few times without touching it. This sets the reference pitch and the strip's total resistance, so repeat it whenever either may have drifted.
+
+   ```sh
+   uv run rig-sense record open-d
+   ```
+4. **Strip alone:** press at guide holes with a fixed weight on the tool, several times each. Look at the spread first, since a smooth error can be calibrated away.
+
+   ```sh
+   uv run rig-sense record hole100-1 --position 100
+   uv run rig-sense calibrate recordings/hole*.npz --open recordings/open-d.npz --span 249.6
+   ```
+5. **Strip against pitch:** hold a note with a finger and pluck it several times. Repeat with light, firm, rolled and sideways presses at several places.
+
+   ```sh
+   uv run rig-sense record e-light --note light
+   uv run rig-sense compare recordings/e-*.npz --open recordings/open-d.npz --string D
+   ```
+
+   `compare` lists the difference in cents for every pluck, then the range for each kind of press. A steady offset is harmless. What matters is how far the kinds of press differ.
+6. **Drive:** measure the string's resistance, choose the series resistor, start at low current, and sweep around the expected pitch. Check how strongly a stopped string responds. Use an A, D or G: magnets pull on a steel E and shift its pitch.

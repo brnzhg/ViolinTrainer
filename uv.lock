@@ -1393,6 +1393,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pyserial"
+version = "3.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/7d/ae3f0a63f41e4d2f6cb66a5b57197850f919f59e558159a4dd3a818f5082/pyserial-3.5.tar.gz", hash = "sha256:3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb", size = 159125, upload-time = "2020-11-23T03:59:15.045Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl", hash = "sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0", size = 90585, upload-time = "2020-11-23T03:59:13.41Z" },
+]
+
+[[package]]
 name = "python-dateutil"
 version = "4.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1608,6 +1617,15 @@ wheels = [
 ]
 
 [[package]]
+name = "types-pyserial"
+version = "3.5.0.20261223"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/8d/30/b8734f05ea0284cc3a58d0b87aef117f984e7ed1d6e5699255dd64dc9b4e/types_pyserial-3.5.0.20261223.tar.gz", hash = "sha256:90fe150419d6cfe41dbee20ca6dd3a3ebacfc8f6da582b2be107c07afb310885", size = 21525, upload-time = "2026-12-23T07:58:26.726Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/16/eb/9c9039de19d4cfb2b4b0027f01c66cb10cc364ff6cc8b96b8eb3bc392950/types_pyserial-3.5.0.20261223-py3-none-any.whl", hash = "sha256:22afbe8752830e24f1a1ee010bc1cea849affcacc2c07bf26772343d63025e54", size = 25391, upload-time = "2026-12-23T07:58:25.821Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1653,6 +1671,8 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "build123d" },
+    { name = "numpy" },
+    { name = "pyserial" },
 ]
 
 [package.dev-dependencies]
@@ -1660,17 +1680,23 @@ dev = [
     { name = "mypy" },
     { name = "ocp-vscode" },
     { name = "ruff" },
+    { name = "types-pyserial" },
     { name = "vtk" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "build123d", specifier = ">=0.12.0" }]
+requires-dist = [
+    { name = "build123d", specifier = ">=0.12.0" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pyserial", specifier = ">=3.5" },
+]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.3.1" },
     { name = "ocp-vscode", specifier = ">=4.1.0" },
     { name = "ruff", specifier = ">=0.17.3" },
+    { name = "types-pyserial", specifier = ">=3.5.0.20261223" },
     { name = "vtk", specifier = ">=9.7.2" },
 ]
 
